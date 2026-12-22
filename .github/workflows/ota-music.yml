@@ -1,0 +1,64 @@
+name: Build Prebuilt EON Music OTA Bundle (musl)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "data/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/ota-music.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ota-music-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-eon-music-musl:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build EON Music in Alpine 3.25 container
+        run: |
+          mkdir -p dist-ota
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            -e CARGO_NET_GIT_FETCH_WITH_CLI=true \
+            -w /work \
+            alpine:3.25 \
+            sh -eu -c '
+              apk add --no-cache \
+                bash git build-base pkgconf meson samurai rust cargo \
+                gtk4.0-dev libadwaita-dev gstreamer-dev gst-plugins-base-dev \
+                gst-plugins-bad-dev blueprint-compiler gettext-dev desktop-file-utils
+              meson setup /tmp/build /work --buildtype=release --prefix=/usr
+              meson compile -C /tmp/build
+              cp /tmp/build/src/amberol /work/dist-ota/eon-music
+              strip --strip-unneeded /work/dist-ota/eon-music 2>/dev/null || true
+              cp /tmp/build/data/resources/amberol.gresource /work/dist-ota/amberol.gresource
+            '
+
+      - name: Package OTA bundle and SHA-256
+        run: |
+          printf '%s\n' "${{ github.sha }}" > dist-ota/bundle-commit.txt
+          tar -czf eon-music-x86_64-musl.tar.gz -C dist-ota .
+          sha256sum eon-music-x86_64-musl.tar.gz > eon-music-x86_64-musl.tar.gz.sha256
+
+      - name: Publish ota-latest prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ota-latest
+          name: EON Music OTA Prebuilt Bundle (musl)
+          prerelease: true
+          make_latest: false
+          files: |
+            eon-music-x86_64-musl.tar.gz
+            eon-music-x86_64-musl.tar.gz.sha256

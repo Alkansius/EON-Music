@@ -149,19 +149,23 @@ artistbackdrop {
   background: #0c1015;
 }
 
-.artist-bg-picture.is-fallback-blur {
-  filter: blur(22px);
+.artist-bg-picture {
+  filter: blur(7px) brightness(0.76);
 }
 
-/* Subtle top vignette + rich bottom readability gradient letting artist photo shine */
+.artist-bg-picture.is-fallback-blur {
+  filter: blur(22px) brightness(0.68);
+}
+
+/* Darkened cinematic vignette + rich bottom readability gradient */
 .artist-bg-scrim {
   background: linear-gradient(
     180deg,
-    rgba(8, 11, 16, 0.45) 0%,
-    rgba(8, 11, 16, 0.04) 16%,
-    rgba(8, 11, 16, 0.06) 54%,
-    rgba(8, 11, 16, 0.62) 82%,
-    rgba(8, 11, 16, 0.88) 100%
+    rgba(8, 11, 16, 0.62) 0%,
+    rgba(8, 11, 16, 0.36) 24%,
+    rgba(8, 11, 16, 0.42) 56%,
+    rgba(8, 11, 16, 0.78) 82%,
+    rgba(8, 11, 16, 0.94) 100%
   );
   transition-property: opacity;
   transition-duration: 420ms;
