@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2025 Emmanuele Bassi
+
+using Gtk 4.0;
+
+template $AmberolSongDetails: Widget {
+  Box {
+    orientation: vertical;
+    halign: start;
+    valign: end;
+    spacing: 2;
+
+    $AmberolMarquee song_artist_label {
+      halign: start;
+      width-chars: "24";
+
+      styles [
+        "song-artist",
+      ]
+    }
+
+    $AmberolMarquee song_title_label {
+      halign: start;
+      width-chars: "28";
+
+      styles [
+        "song-title",
+      ]
+    }
+
+    $AmberolMarquee song_album_label {
+      visible: false;
+      halign: start;
+      width-chars: "24";
+
+      styles [
+        "song-album",
+      ]
+    }
+  }
+}

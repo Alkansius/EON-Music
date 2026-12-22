@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2025 Emmanuele Bassi
+
+using Gtk 4.0;
+using Adw 1;
+
+template $AmberolWindow: Adw.ApplicationWindow {
+  handle-menubar-accel: true;
+  width-request: 420;
+  height-request: 340;
+  default-width: 820;
+  default-height: 510;
+
+  content: WindowHandle {
+    $DragOverlay drag_overlay {
+      title: _("Drop a song to add it to the playlist");
+
+      child: Adw.ToastOverlay toast_overlay {
+        child: Overlay {
+          child: $AmberolArtistBackdrop artist_bg_picture {
+            hexpand: true;
+            vexpand: true;
+
+            styles [
+              "artist-bg-picture",
+            ]
+          };
+
+          [overlay]
+          Box artist_bg_scrim {
+            hexpand: true;
+            vexpand: true;
+            can-target: false;
+            opacity: 0;
+
+            styles [
+              "artist-bg-scrim",
+            ]
+          }
+
+          [overlay]
+          Stack main_stack {
+            transition-type: crossfade;
+
+            StackPage {
+              name: "initial-view";
+
+              child: Adw.ToolbarView {
+                [top]
+                Adw.HeaderBar {
+                  show-title: false;
+                }
+
+                content: Adw.Clamp {
+                  maximum-size: 450;
+                  vexpand: true;
+                  valign: fill;
+
+                  child: Adw.StatusPage status_page {
+                    margin-start: 12;
+                    margin-end: 12;
+                    title: "EON Music";
+                    description: _("Select a file or a folder, or drag files from your file manager to the application window to add songs to the playlist");
+
+                    child: Box {
+                      orientation: vertical;
+                      halign: center;
+                      homogeneous: true;
+                      spacing: 12;
+
+                      Button restore_playlist_button {
+                        label: _("Restore Playlist");
+                        action-name: "queue.restore-playlist";
+
+                        styles [
+                          "suggested-action",
+                          "pill",
+                        ]
+                      }
+
+                      Button add_folder_button {
+                        label: _("Add Folder");
+                        action-name: "queue.add-folder";
+
+                        styles [
+                          "pill",
+                        ]
+                      }
+
+                      Button {
+                        label: _("Add Song");
+                        action-name: "queue.add-song";
+
+                        styles [
+                          "pill",
+                        ]
+                      }
+                    };
+                  };
+                };
+              };
+            }
+
+            StackPage {
+              name: "main-view";
+
+              child: Adw.OverlaySplitView split_view {
+                collapsed: true;
+                show-sidebar: false;
+                max-sidebar-width: 320;
+                sidebar-width-fraction: 0.38;
+
+                content: Box main_box {
+                  orientation: vertical;
+                  valign: end;
+                  vexpand: true;
+                  hexpand: true;
+                  spacing: 8;
+
+                  styles [
+                    "main-box",
+                    "eon-music-hud",
+                  ]
+
+                  // Row 1: Bottom-left Artist & Track + Bottom-right square Album Cover
+                  Box {
+                    orientation: horizontal;
+                    hexpand: true;
+                    valign: end;
+                    spacing: 16;
+
+                    $AmberolSongDetails song_details {
+                      hexpand: true;
+                      halign: start;
+                      valign: end;
+                    }
+
+                    $AmberolSongCover song_cover {
+                      halign: end;
+                      valign: end;
+                    }
+                  }
+
+                  // Row 2: Full-width ultra-thin cyan/white progress bar + subtle time captions
+                  Box {
+                    orientation: vertical;
+                    spacing: 2;
+                    hexpand: true;
+
+                    $AmberolWaveformView waveform_view {
+                      hexpand: true;
+                      can-focus: "true";
+                    }
+
+                    CenterBox {
+                      orientation: horizontal;
+                      hexpand: true;
+
+                      [start]
+                      Label elapsed_label {
+                        label: "0:00";
+
+                        accessibility {
+                          label: C_("a11y", "Elapsed time");
+                        }
+
+                        styles [
+                          "eon-music-time",
+                          "numeric",
+                        ]
+                      }
+
+                      [end]
+                      Label remaining_label {
+                        label: "0:00";
+
+                        accessibility {
+                          label: C_("a11y", "Remaining time");
+                        }
+
+                        styles [
+                          "eon-music-time",
+                          "numeric",
+                        ]
+                      }
+                    }
+                  }
+
+                  // Row 3: Bottom transport bar (Playlist left | Shuffle Prev Play Next Repeat center | Menu right)
+                  $AmberolPlaybackControl playback_control {
+                    hexpand: true;
+                    halign: fill;
+                  }
+                };
+
+                sidebar: $AmberolPlaylistView playlist_view {};
+              };
+            }
+          }
+        };
+      };
+    }
+  };
+}

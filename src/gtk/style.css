@@ -1,0 +1,188 @@
+/* EON Music — Cinema full-bleed Artist Backdrop + Bottom HUD (Figma design) */
+
+.main-box,
+.eon-music-hud {
+  padding: 0 22px 14px 22px;
+  margin: 0;
+}
+
+songcover {
+  padding: 0;
+}
+
+songcover picture.cover,
+songcover image.card {
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.58), 0 1px 4px rgba(0, 0, 0, 0.4);
+  border-radius: 4px;
+  margin: 0;
+}
+
+image.card.small {
+  border: 1px solid rgb(0 0 0 / 15%);
+  background-clip: padding-box;
+}
+
+songdetails {
+  padding: 0 0 2px 0;
+}
+
+songdetails label.song-artist {
+  font-size: 20pt;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+songdetails label.song-title {
+  font-size: 12pt;
+  font-weight: 400;
+  color: rgba(241, 245, 249, 0.90);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+.eon-music-time {
+  font-size: 9pt;
+  font-weight: 500;
+  color: rgba(241, 245, 249, 0.65);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+waveformview {
+  padding: 0;
+}
+
+playbackcontrol {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+/* Crisp Figma white-outlined circular transport controls */
+button.eon-ring-ctrl,
+togglebutton.eon-ring-ctrl,
+menubutton.eon-ring-ctrl > button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  background-color: rgba(10, 14, 20, 0.28);
+  background-image: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.86);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+button.eon-ring-ctrl.eon-ring-play {
+  min-width: 38px;
+  min-height: 38px;
+}
+
+button.eon-ring-ctrl.eon-ring-secondary,
+togglebutton.eon-ring-ctrl.eon-ring-secondary,
+menubutton.eon-ring-ctrl.eon-ring-secondary > button {
+  min-width: 30px;
+  min-height: 30px;
+  border-color: rgba(255, 255, 255, 0.68);
+  color: rgba(255, 255, 255, 0.90);
+}
+
+button.eon-ring-ctrl:hover,
+togglebutton.eon-ring-ctrl:hover,
+menubutton.eon-ring-ctrl > button:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: #ffffff;
+  transform: scale(1.06);
+}
+
+togglebutton.eon-ring-ctrl:checked {
+  background-color: rgba(20, 198, 238, 0.24);
+  border-color: #14c6ee;
+  color: #14c6ee;
+}
+
+queuerow .currently-playing {
+  padding-left: 6px;
+  font-weight: 700;
+}
+
+queuerow box.song-details {
+  padding: 6px 0;
+  border-spacing: 12px;
+}
+
+queuerow label.song-title {
+  font-weight: 700;
+  font-size: 85%;
+}
+
+queuerow label.song-artist {
+  font-size: 85%;
+}
+
+queuerow picture.cover,
+queuerow image.card {
+  box-shadow: none;
+  border-radius: 4px;
+  margin: 0px;
+}
+
+queuerow checkbutton.selection-mode {
+  padding-right: 12px;
+  padding-left: 8px;
+}
+
+dragoverlay {
+  box-shadow: none;
+}
+
+.drag-overlay-status-page {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 50%, transparent);
+  color: var(--accent-fg-color);
+  padding: 32px;
+}
+
+.blurred {
+  filter: blur(6px);
+}
+
+artistbackdrop {
+  background: #0c1015;
+}
+
+.artist-bg-picture.is-fallback-blur {
+  filter: blur(22px);
+}
+
+/* Subtle top vignette + rich bottom readability gradient letting artist photo shine */
+.artist-bg-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 11, 16, 0.45) 0%,
+    rgba(8, 11, 16, 0.04) 16%,
+    rgba(8, 11, 16, 0.06) 54%,
+    rgba(8, 11, 16, 0.62) 82%,
+    rgba(8, 11, 16, 0.88) 100%
+  );
+  transition-property: opacity;
+  transition-duration: 420ms;
+  transition-timing-function: ease;
+}
+
+.main-window {
+  --sidebar-bg-color: rgba(12, 16, 22, 0.86);
+  --sidebar-backdrop-color: rgba(12, 16, 22, 0.78);
+  --sidebar-shade-color: rgba(0, 0, 0, 0.35);
+  --sidebar-border-color: rgba(255, 255, 255, 0.10);
+  --headerbar-bg-color: transparent;
+  --headerbar-backdrop-color: transparent;
+  --headerbar-border-color: transparent;
+  --scrollbar-outline-color: rgb(255 255 255 / 25%);
+  background: transparent;
+}
+
+.main-window > overlay-split-view > widget.background > playlistview {
+  background: rgba(12, 16, 22, 0.86);
+  transition-property: background;
+  transition-duration: 250ms;
+  transition-timing-function: ease;
+}
