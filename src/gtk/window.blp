@@ -8,8 +8,16 @@ template $AmberolWindow: Adw.ApplicationWindow {
   handle-menubar-accel: true;
   width-request: 420;
   height-request: 340;
-  default-width: 820;
-  default-height: 510;
+  default-width: 860;
+  default-height: 520;
+
+  Adw.Breakpoint {
+    condition ("max-width: 600sp")
+
+    setters {
+      split_view.collapsed: true;
+    }
+  }
 
   content: WindowHandle {
     $DragOverlay drag_overlay {
@@ -105,10 +113,11 @@ template $AmberolWindow: Adw.ApplicationWindow {
               name: "main-view";
 
               child: Adw.OverlaySplitView split_view {
-                collapsed: true;
+                collapsed: false;
                 show-sidebar: false;
-                max-sidebar-width: 320;
-                sidebar-width-fraction: 0.38;
+                min-sidebar-width: 240;
+                max-sidebar-width: 300;
+                sidebar-width-fraction: 0.34;
 
                 content: Box main_box {
                   orientation: vertical;

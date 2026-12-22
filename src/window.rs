@@ -261,7 +261,7 @@ mod imp {
                 restore_playlist_button: TemplateChild::default(),
                 playlist_view: TemplateChild::default(),
                 playlist_shuffled: Cell::new(false),
-                playlist_visible: Cell::new(true),
+                playlist_visible: Cell::new(false),
                 playlist_selection: Cell::new(false),
                 playlist_search: Cell::new(false),
                 playlist_filtermodel: RefCell::default(),
