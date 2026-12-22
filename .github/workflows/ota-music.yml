@@ -32,18 +32,20 @@ jobs:
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/work" \
             -e CARGO_NET_GIT_FETCH_WITH_CLI=true \
+            -e RUST_MIN_STACK=8388608 \
             -w /work \
             alpine:3.25 \
             sh -eu -c '
               apk add --no-cache \
                 bash git build-base pkgconf meson samurai rust cargo \
-                gtk4.0-dev libadwaita-dev gstreamer-dev gst-plugins-base-dev \
-                gst-plugins-bad-dev blueprint-compiler gettext-dev desktop-file-utils
-              meson setup /tmp/build /work --buildtype=release --prefix=/usr
+                glib-dev gtk4.0-dev libadwaita-dev gstreamer-dev gst-plugins-base-dev \
+                gst-plugins-bad-dev blueprint-compiler gettext-dev desktop-file-utils \
+                appstream dbus-dev
+              meson setup /tmp/build /work --buildtype=release --prefix=/usr -Dprofile=default
               meson compile -C /tmp/build
               cp /tmp/build/src/amberol /work/dist-ota/eon-music
               strip --strip-unneeded /work/dist-ota/eon-music 2>/dev/null || true
-              cp /tmp/build/data/resources/amberol.gresource /work/dist-ota/amberol.gresource
+              cp /tmp/build/src/amberol.gresource /work/dist-ota/amberol.gresource
             '
 
       - name: Package OTA bundle and SHA-256
