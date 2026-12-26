@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // GPU-accelerated full-bleed Artist Backdrop with:
-//   - Rotating gallery of up to 8 artist photos (14s per slide)
-//   - Silky 1.5s cubic crossfade between photos (zero black dip)
+//   - Rotating gallery of up to 20 artist photos (8.5s per slide)
+//   - Silky 1.4s cubic crossfade between photos (zero black dip)
 //   - Living Ken Burns motion while playing (slow zoom-in on even slides,
 //     slow zoom-out on odd slides + subtle pan); pauses cleanly when paused.
 
@@ -12,8 +12,9 @@ use std::path::{Path, PathBuf};
 
 use gtk::{gdk, gio, glib, graphene, gsk, prelude::*, subclass::prelude::*};
 
-const SLIDE_DURATION_SECS: f64 = 14.0;
-const CROSSFADE_SECS: f64 = 1.5;
+const MAX_BACKDROP_PHOTOS: usize = 20;
+const SLIDE_DURATION_SECS: f64 = 8.5;
+const CROSSFADE_SECS: f64 = 1.4;
 const ZOOM_MIN: f64 = 1.00;
 const ZOOM_MAX: f64 = 1.11;
 
@@ -262,7 +263,7 @@ impl ArtistBackdrop {
         let imp = self.imp();
         {
             let g = imp.gallery.borrow();
-            if g.len() >= 8 || g.iter().any(|s| s.path == path) {
+            if g.len() >= MAX_BACKDROP_PHOTOS || g.iter().any(|s| s.path == path) {
                 return;
             }
         }

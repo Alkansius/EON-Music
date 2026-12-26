@@ -1283,8 +1283,10 @@ impl Window {
             let play_button = self.imp().playback_control.play_button();
             if playing {
                 play_button.set_icon_name("media-playback-pause-symbolic");
+                play_button.add_css_class("is-active");
             } else {
                 play_button.set_icon_name("media-playback-start-symbolic");
+                play_button.remove_css_class("is-active");
             }
             self.imp().artist_bg_picture.set_playing(playing);
         }

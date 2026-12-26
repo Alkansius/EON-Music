@@ -13,7 +13,7 @@ songcover {
 songcover picture.cover,
 songcover image.card {
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.58), 0 1px 4px rgba(0, 0, 0, 0.4);
-  border-radius: 4px;
+  border-radius: 6px;
   margin: 0;
 }
 
@@ -56,48 +56,73 @@ playbackcontrol {
   padding-bottom: 2px;
 }
 
-/* Crisp Figma white-outlined circular transport controls */
-button.eon-ring-ctrl,
-togglebutton.eon-ring-ctrl,
-menubutton.eon-ring-ctrl > button {
+/* Three primary transport controls (Prev / Play / Next) matching OneOS widget circular rings */
+button.eon-ring-ctrl {
   min-width: 34px;
   min-height: 34px;
   padding: 0;
+  margin: 0;
   border-radius: 999px;
-  background-color: rgba(10, 14, 20, 0.28);
+  background-color: transparent;
   background-image: none;
-  border: 1.5px solid rgba(255, 255, 255, 0.86);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+  border: 1.5px solid rgba(255, 255, 255, 0.88);
+  color: #f8fafc;
+  box-shadow: none;
+  -gtk-icon-style: symbolic;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 button.eon-ring-ctrl.eon-ring-play {
-  min-width: 38px;
-  min-height: 38px;
-}
-
-button.eon-ring-ctrl.eon-ring-secondary,
-togglebutton.eon-ring-ctrl.eon-ring-secondary,
-menubutton.eon-ring-ctrl.eon-ring-secondary > button {
-  min-width: 30px;
-  min-height: 30px;
-  border-color: rgba(255, 255, 255, 0.68);
-  color: rgba(255, 255, 255, 0.90);
-}
-
-button.eon-ring-ctrl:hover,
-togglebutton.eon-ring-ctrl:hover,
-menubutton.eon-ring-ctrl > button:hover {
-  background-color: rgba(255, 255, 255, 0.16);
+  min-width: 42px;
+  min-height: 42px;
+  border-width: 1.8px;
   border-color: #ffffff;
+}
+
+button.eon-ring-ctrl:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: #ffffff;
+  color: #ffffff;
   transform: scale(1.06);
 }
 
-togglebutton.eon-ring-ctrl:checked {
-  background-color: rgba(20, 198, 238, 0.24);
-  border-color: #14c6ee;
-  color: #14c6ee;
+button.eon-ring-ctrl:active {
+  transform: scale(0.93);
+}
+
+button.eon-ring-ctrl.is-active {
+  border-color: #38e8ff;
+  color: #38e8ff;
+  background-color: rgba(20, 198, 238, 0.18);
+}
+
+/* Secondary controls (Shuffle, Repeat, Playlist, Menu) stay clean flat icons without rings */
+button.eon-flat-ctrl,
+togglebutton.eon-flat-ctrl,
+menubutton.eon-flat-ctrl > button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  color: rgba(241, 245, 249, 0.84);
+  -gtk-icon-style: symbolic;
+  transition: background-color 160ms ease, color 160ms ease, transform 140ms ease;
+}
+
+button.eon-flat-ctrl:hover,
+togglebutton.eon-flat-ctrl:hover,
+menubutton.eon-flat-ctrl > button:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+togglebutton.eon-flat-ctrl:checked {
+  background-color: rgba(20, 198, 238, 0.18);
+  color: #38e8ff;
 }
 
 queuerow .currently-playing {

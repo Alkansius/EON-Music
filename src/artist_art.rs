@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 EON-DE Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Resolves a rotating gallery of 6-8 full-bleed Artist background photos for EON Music.
+// Resolves a rotating gallery of up to 20 full-bleed Artist background photos for EON Music.
 // Lookup order (100% open, zero API key required, persistent disk cache):
 //   1. Local artist/fanart/backdrop images in track or parent artist folder
-//   2. Persistent gallery cache ($XDG_CACHE_HOME/eon-music/artists/<sha256>/0.img..7.img)
-//   3. Wikipedia REST API (page/summary + page/media-list)
-//   4. Wikimedia Commons multi-photo search (concert & studio photos >= 550px wide)
-//   5. Deezer public artist search (picture_xl) + MusicBrainz/Wikidata P18
-//   6. Graceful offline fallback to the song's cached cover art
+//   2. Persistent gallery cache ($XDG_CACHE_HOME/eon-music/artists/<sha256>/0.img..19.img)
+//   3. TheAudioDB public fanart (widescreen 16:9 artist fanart 1-4 + thumbs)
+//   4. Wikipedia REST API (en + uk page/summary + page/media-list)
+//   5. Wikimedia Commons multi-photo search (general + live/concert >= 550px wide)
+//   6. Deezer public artist search (picture_xl) + MusicBrainz/Wikidata P18
+//   7. Graceful offline fallback to the song's cached cover art
 
 use std::collections::HashSet;
 use std::fs;
@@ -19,9 +20,9 @@ use std::time::{Duration, SystemTime};
 use log::debug;
 use sha2::{Digest, Sha256};
 
-const USER_AGENT: &str = "EON-Music/2026.2 (https://github.com/Alkansius/Eon-Shell)";
+const USER_AGENT: &str = "EON-Music/2026.2 (https://github.com/Alkansius/EON-Music)";
 const MISS_TTL_SECS: u64 = 12 * 3600;
-const MAX_GALLERY_PHOTOS: usize = 8;
+const MAX_GALLERY_PHOTOS: usize = 20;
 
 fn cache_dir() -> PathBuf {
     let base = std::env::var("XDG_CACHE_HOME")
@@ -164,7 +165,7 @@ fn find_local_artist_photos(song_path: Option<&Path>) -> Vec<PathBuf> {
     let Some(song_dir) = song_path.and_then(|p| p.parent()) else {
         return found;
     };
-    let prefixes = ["artist", "fanart", "backdrop", "band", "photo"];
+    let prefixes = ["artist", "fanart", "backdrop", "band", "photo", "live", "concert"];
     let exts = ["jpg", "jpeg", "png", "webp"];
     for dir in [Some(song_dir), song_dir.parent()] {
         let Some(d) = dir else { continue };
@@ -261,19 +262,47 @@ fn fetch_from_wikipedia(artist: &str, saw_online: &mut bool) -> Vec<String> {
             }
         }
 
-        if !urls.is_empty() {
+        if urls.len() >= 12 {
             break;
         }
     }
     urls
 }
 
-fn fetch_from_wikimedia_commons(artist: &str, saw_online: &mut bool) -> Vec<String> {
+fn fetch_from_theaudiodb(artist: &str, saw_online: &mut bool) -> Vec<String> {
     let mut urls = Vec::new();
-    let q = percent_encode(&format!("\"{}\"", artist));
+    let q = percent_encode(artist);
+    let url = format!("https://www.theaudiodb.com/api/v1/json/2/search.php?s={}", q);
+    let Some(json) = curl_json(&url, saw_online) else {
+        return urls;
+    };
+    let Some(first) = json.get("artists").and_then(|v| v.as_array()).and_then(|a| a.first()) else {
+        return urls;
+    };
+    for field in [
+        "strArtistFanart",
+        "strArtistFanart2",
+        "strArtistFanart3",
+        "strArtistFanart4",
+        "strArtistWideThumb",
+        "strArtistThumb",
+    ] {
+        if let Some(u) = first.get(field).and_then(|v| v.as_str()) {
+            let trimmed = u.trim();
+            if !trimmed.is_empty() && is_good_photo_url(trimmed) {
+                urls.push(trimmed.to_string());
+            }
+        }
+    }
+    urls
+}
+
+fn fetch_from_wikimedia_commons_query(query: &str, limit: usize, saw_online: &mut bool) -> Vec<String> {
+    let mut urls = Vec::new();
+    let q = percent_encode(query);
     let url = format!(
-        "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch={}&gsrlimit=14&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=1280&format=json",
-        q
+        "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch={}&gsrlimit={}&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=1280&format=json",
+        q, limit
     );
     let Some(json) = curl_json(&url, saw_online) else {
         return urls;
@@ -311,6 +340,19 @@ fn fetch_from_wikimedia_commons(artist: &str, saw_online: &mut bool) -> Vec<Stri
         if is_good_photo_url(chosen) {
             urls.push(chosen.to_string());
         }
+    }
+    urls
+}
+
+fn fetch_from_wikimedia_commons(artist: &str, saw_online: &mut bool) -> Vec<String> {
+    let mut urls = fetch_from_wikimedia_commons_query(&format!("\"{}\"", artist), 30, saw_online);
+    if urls.len() < 14 {
+        let live = fetch_from_wikimedia_commons_query(
+            &format!("\"{}\" concert OR live OR stage", artist),
+            18,
+            saw_online,
+        );
+        urls.extend(live);
     }
     urls
 }
@@ -442,12 +484,12 @@ pub fn resolve_artist_gallery<F>(
             }
         }
 
-        // If we already have >= 6 cached photos, gallery is complete!
-        if cached_count >= 6 {
+        // If we already have >= 14 cached photos, gallery is rich and complete!
+        if cached_count >= 14 {
             return;
         }
 
-        let done_marker = gallery_dir.join(".fetched");
+        let done_marker = gallery_dir.join(".fetched-v2");
         let recently_fetched = fs::metadata(&done_marker)
             .and_then(|m| m.modified())
             .ok()
@@ -456,7 +498,7 @@ pub fn resolve_artist_gallery<F>(
             .unwrap_or(false);
 
         if !recently_fetched {
-            debug!("Fetching 6-8 artist gallery photos for '{}'", artist);
+            debug!("Fetching up to {} artist gallery photos for '{}'", MAX_GALLERY_PHOTOS, artist);
             let mut saw_online = false;
             let mut seen_urls: HashSet<String> = HashSet::new();
             let mut candidates: Vec<String> = Vec::new();
@@ -466,6 +508,9 @@ pub fn resolve_artist_gallery<F>(
                 }
             };
 
+            for u in fetch_from_theaudiodb(&artist, &mut saw_online) {
+                push_unique(u, &mut seen_urls, &mut candidates);
+            }
             for u in fetch_from_wikipedia(&artist, &mut saw_online) {
                 push_unique(u, &mut seen_urls, &mut candidates);
             }
@@ -475,7 +520,7 @@ pub fn resolve_artist_gallery<F>(
             if let Some(u) = fetch_from_deezer(&artist, &mut saw_online) {
                 push_unique(u, &mut seen_urls, &mut candidates);
             }
-            if candidates.len() < 4 {
+            if candidates.len() < 14 {
                 if let Some(u) = fetch_from_musicbrainz_wikidata(&artist, &mut saw_online) {
                     push_unique(u, &mut seen_urls, &mut candidates);
                 }

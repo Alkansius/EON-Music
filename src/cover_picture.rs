@@ -31,7 +31,7 @@ mod imp {
 
     use super::*;
 
-    const LARGE_SIZE: i32 = 112;
+    const LARGE_SIZE: i32 = 168;
     const SMALL_SIZE: i32 = 48;
 
     #[derive(Debug, Default)]
