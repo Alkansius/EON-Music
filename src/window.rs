@@ -1512,7 +1512,7 @@ impl Window {
         let song_path = song.file().path();
         let cover_fallback = song.cover_cache();
 
-        let (tx, rx) = async_channel::bounded::<(PathBuf, bool)>(16);
+        let (tx, rx) = async_channel::bounded::<(PathBuf, bool)>(24);
         std::thread::spawn(move || {
             artist_art::resolve_artist_gallery(
                 &artist,

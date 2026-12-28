@@ -11,6 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
 use gtk::{gdk, gio, glib, graphene, gsk, prelude::*, subclass::prelude::*};
+use rand::prelude::*;
 
 const MAX_BACKDROP_PHOTOS: usize = 20;
 const SLIDE_DURATION_SECS: f64 = 8.5;
@@ -22,6 +23,24 @@ const ZOOM_MAX: f64 = 1.11;
 struct SlideTex {
     path: PathBuf,
     tex: gdk::Texture,
+}
+
+fn next_random_slide_index(
+    len: usize,
+    current_idx: usize,
+    bag: &mut Vec<usize>,
+    rng: &mut impl Rng,
+) -> usize {
+    if len <= 1 {
+        bag.clear();
+        return 0;
+    }
+    bag.retain(|&i| i < len && i != current_idx);
+    if bag.is_empty() {
+        bag.extend((0..len).filter(|&i| i != current_idx));
+        bag.shuffle(rng);
+    }
+    bag.pop().unwrap_or((current_idx + 1) % len)
 }
 
 fn ease_in_out_cubic(t: f64) -> f64 {
@@ -103,6 +122,7 @@ mod imp {
     #[derive(Default)]
     pub struct ArtistBackdrop {
         pub(super) gallery: RefCell<Vec<SlideTex>>,
+        pub shuffle_bag: RefCell<Vec<usize>>,
         pub curr_idx: Cell<usize>,
         pub curr_seed: Cell<usize>,
         pub curr_elapsed: Cell<f64>,
@@ -247,6 +267,7 @@ impl ArtistBackdrop {
                 tex,
             });
         }
+        imp.shuffle_bag.borrow_mut().clear();
         imp.curr_idx.set(0);
         imp.curr_seed.set(imp.curr_seed.get().wrapping_add(1));
         imp.curr_elapsed.set(0.0);
@@ -270,10 +291,22 @@ impl ArtistBackdrop {
         let Ok(tex) = gdk::Texture::from_filename(path) else {
             return;
         };
-        imp.gallery.borrow_mut().push(SlideTex {
-            path: path.to_path_buf(),
-            tex,
-        });
+        let new_idx = {
+            let mut g = imp.gallery.borrow_mut();
+            g.push(SlideTex {
+                path: path.to_path_buf(),
+                tex,
+            });
+            g.len() - 1
+        };
+        if new_idx != imp.curr_idx.get() {
+            let mut bag = imp.shuffle_bag.borrow_mut();
+            if !bag.contains(&new_idx) {
+                let mut rng = rand::rng();
+                let pos = rng.random_range(0..=bag.len());
+                bag.insert(pos, new_idx);
+            }
+        }
         if imp.playing.get() {
             self.ensure_tick();
         }
@@ -282,6 +315,7 @@ impl ArtistBackdrop {
     pub fn clear(&self) {
         let imp = self.imp();
         imp.gallery.borrow_mut().clear();
+        imp.shuffle_bag.borrow_mut().clear();
         *imp.prev_tex.borrow_mut() = None;
         imp.curr_idx.set(0);
         imp.curr_elapsed.set(0.0);
@@ -342,7 +376,7 @@ impl ArtistBackdrop {
                 }
             }
 
-            // Advance Ken Burns motion & 14-second gallery rotation while playing
+            // Advance Ken Burns motion & 8.5-second random gallery rotation while playing
             if imp.playing.get() {
                 let len = imp.gallery.borrow().len();
                 if len > 0 {
@@ -350,7 +384,11 @@ impl ArtistBackdrop {
                     if next_el >= SLIDE_DURATION_SECS {
                         if len > 1 {
                             let old_idx = imp.curr_idx.get();
-                            let new_idx = (old_idx + 1) % len;
+                            let new_idx = {
+                                let mut bag = imp.shuffle_bag.borrow_mut();
+                                let mut rng = rand::rng();
+                                next_random_slide_index(len, old_idx, &mut bag, &mut rng)
+                            };
                             let prev = imp.gallery.borrow().get(old_idx).map(|s| {
                                 (s.tex.clone(), next_el, imp.curr_seed.get())
                             });
@@ -381,5 +419,58 @@ impl ArtistBackdrop {
             }
         });
         *self.imp().tick_id.borrow_mut() = Some(id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn shuffle_bag_avoids_repeats_and_covers_all_twenty_slides() {
+        let mut rng = rand::rng();
+        let mut bag = Vec::new();
+        let mut curr = 0usize;
+        let mut cycle_seen = HashSet::new();
+        cycle_seen.insert(curr);
+
+        for step in 0..200 {
+            let next = next_random_slide_index(20, curr, &mut bag, &mut rng);
+            assert!(next < 20, "index out of range at step {}", step);
+            assert_ne!(next, curr, "consecutive repeat at step {}", step);
+            curr = next;
+            cycle_seen.insert(curr);
+            if step == 19 {
+                assert_eq!(cycle_seen.len(), 20, "first cycle must visit all 20 slides");
+            }
+        }
+    }
+
+    #[test]
+    fn shuffle_bag_handles_dynamic_insertion_and_small_galleries() {
+        let mut rng = rand::rng();
+        let mut bag = Vec::new();
+        assert_eq!(next_random_slide_index(1, 0, &mut bag, &mut rng), 0);
+        assert!(bag.is_empty());
+
+        assert_eq!(next_random_slide_index(2, 0, &mut bag, &mut rng), 1);
+        assert_eq!(next_random_slide_index(2, 1, &mut bag, &mut rng), 0);
+
+        // Simulate new slides arriving mid-cycle
+        bag.clear();
+        let first = next_random_slide_index(3, 0, &mut bag, &mut rng);
+        assert!(first == 1 || first == 2);
+        bag.insert(0, 3);
+        let mut visited = HashSet::new();
+        let mut curr = first;
+        visited.insert(curr);
+        for _ in 0..3 {
+            let next = next_random_slide_index(4, curr, &mut bag, &mut rng);
+            assert_ne!(next, curr);
+            curr = next;
+            visited.insert(curr);
+        }
+        assert!(visited.contains(&3));
     }
 }
