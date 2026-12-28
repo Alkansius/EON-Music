@@ -342,7 +342,7 @@ glib::wrapper! {
 }
 
 impl Window {
-    pub fn new<P: IsA<gtk::Application>>(application: &P) -> Self {
+    pub fn new<P: IsA<gtk::Application>>(application: &P, auto_restore: bool) -> Self {
         let win = glib::Object::builder::<Window>()
             .property("application", application)
             .build();
@@ -356,7 +356,7 @@ impl Window {
         win.bind_queue();
         win.connect_signals();
         win.restore_window_state();
-        win.set_initial_state();
+        win.set_initial_state(auto_restore);
 
         win
     }
@@ -439,6 +439,7 @@ impl Window {
         if let Some(p) = self.player() {
             p.clear_queue();
         }
+        utils::clear_cached_playlist();
     }
 
     fn playlist_visible(&self) -> bool {
@@ -520,6 +521,62 @@ impl Window {
         if let Some(songs) = utils::load_cached_songs() {
             self.queue_songs(songs);
         }
+    }
+
+    fn restore_playlist_silently(&self) {
+        let Some((queue_files, saved_idx)) = utils::load_cached_playlist() else {
+            self.switch_mode(WindowMode::InitialView);
+            return;
+        };
+
+        self.switch_mode(WindowMode::MainView);
+        self.action_set_enabled("queue.add-song", false);
+        self.action_set_enabled("queue.add-folder", false);
+        self.action_set_enabled("queue.clear", false);
+
+        let mut files = queue_files.into_iter();
+        let mut songs = Vec::new();
+
+        glib::idle_add_local(clone!(
+            #[weak(rename_to = win)]
+            self,
+            #[upgrade_or]
+            glib::ControlFlow::Break,
+            move || {
+                files
+                    .next()
+                    .map(|f| {
+                        if let Ok(s) = Song::from_uri(f.uri().as_str()) {
+                            if let Some(player) = win.player() {
+                                if !player.queue().contains(&s) {
+                                    songs.push(s);
+                                }
+                            }
+                        }
+                    })
+                    .map(|_| glib::ControlFlow::Continue)
+                    .unwrap_or_else(|| {
+                        win.action_set_enabled("queue.add-song", true);
+                        win.action_set_enabled("queue.add-folder", true);
+                        win.action_set_enabled("queue.clear", true);
+
+                        if songs.is_empty() {
+                            win.switch_mode(WindowMode::InitialView);
+                        } else if let Some(player) = win.player() {
+                            let queue = player.queue();
+                            let was_empty = queue.is_empty();
+                            queue.add_songs(&songs);
+                            if was_empty && queue.n_songs() > 0 {
+                                let target = saved_idx.min(queue.n_songs() - 1);
+                                player.skip_to(target);
+                            }
+                            utils::store_playlist(queue);
+                        }
+
+                        glib::ControlFlow::Break
+                    })
+            }
+        ));
     }
 
     fn queue_songs(&self, queue: Vec<gio::File>) {
@@ -797,7 +854,7 @@ impl Window {
                     move |queue, _| {
                         debug!("queue.n_songs() = {}", queue.n_songs());
                         if queue.is_empty() {
-                            win.set_initial_state();
+                            win.set_initial_state(false);
                             win.reset_queue();
                         } else {
                             win.action_set_enabled("queue.toggle", true);
@@ -1036,6 +1093,13 @@ impl Window {
                 .set_int("window-height", height)
                 .expect("Unable to stop window-height");
 
+            if let Some(player) = window.player() {
+                let queue = player.queue();
+                if !queue.is_empty() {
+                    utils::store_playlist(queue);
+                }
+            }
+
             window.unbind_queue();
             window.unbind_state();
             window.unbind_waveform();
@@ -1050,7 +1114,7 @@ impl Window {
     }
 
     // The initial state of the playback actions
-    fn set_initial_state(&self) {
+    fn set_initial_state(&self, auto_restore: bool) {
         if let Some(player) = self.player() {
             let queue = player.queue();
             self.action_set_enabled("win.play", !queue.is_empty());
@@ -1076,27 +1140,20 @@ impl Window {
             // Use custom EON Music icon on the initial empty state
             self.imp().status_page.set_icon_name(Some("eon-music"));
 
-            if utils::has_cached_playlist() {
-                self.imp().restore_playlist_button.set_visible(true);
-                self.imp()
-                    .restore_playlist_button
-                    .add_css_class("suggested-action");
-                self.imp()
-                    .add_folder_button
-                    .remove_css_class("suggested-action");
-            } else {
-                self.imp().restore_playlist_button.set_visible(false);
-                self.imp()
-                    .restore_playlist_button
-                    .remove_css_class("suggested-action");
-                self.imp()
-                    .add_folder_button
-                    .add_css_class("suggested-action");
-            }
+            // Never show the "Restore Playlist" prompt on reopen; restore silently instead.
+            self.imp().restore_playlist_button.set_visible(false);
+            self.imp()
+                .restore_playlist_button
+                .remove_css_class("suggested-action");
+            self.imp()
+                .add_folder_button
+                .add_css_class("suggested-action");
 
             let state = player.state();
             if state.playing() || !queue.is_empty() {
                 self.switch_mode(WindowMode::MainView);
+            } else if auto_restore && utils::has_cached_playlist() {
+                self.restore_playlist_silently();
             } else {
                 self.switch_mode(WindowMode::InitialView);
             }
@@ -1313,6 +1370,10 @@ impl Window {
     fn update_song(&self) {
         if let Some(player) = self.player() {
             let state = player.state();
+            let queue = player.queue();
+            if !queue.is_empty() {
+                utils::store_playlist(queue);
+            }
             self.scroll_playlist_to_song();
             self.update_playlist_time();
             self.update_title(state.current_song().as_ref());

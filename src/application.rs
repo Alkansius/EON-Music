@@ -91,14 +91,14 @@ mod imp {
         fn activate(&self) {
             debug!("Application::activate");
 
-            self.obj().present_main_window();
+            self.obj().present_main_window(true);
         }
 
         fn open(&self, files: &[gio::File], _hint: &str) {
             debug!("Application::open");
 
             let application = self.obj();
-            application.present_main_window();
+            application.present_main_window(false);
             if let Some(window) = application.active_window() {
                 window.downcast_ref::<Window>().unwrap().open_files(files);
             }
@@ -175,18 +175,18 @@ impl Application {
 
     fn process_action(&self, action: ApplicationAction) -> glib::ControlFlow {
         match action {
-            ApplicationAction::Present => self.present_main_window(),
+            ApplicationAction::Present => self.present_main_window(true),
             // _ => debug!("Received action {:?}", action),
         }
 
         glib::ControlFlow::Continue
     }
 
-    fn present_main_window(&self) {
+    fn present_main_window(&self, auto_restore: bool) {
         let window = if let Some(window) = self.active_window() {
             window
         } else {
-            let window = Window::new(self);
+            let window = Window::new(self, auto_restore);
             window.upcast()
         };
 

@@ -243,11 +243,34 @@ pub fn load_files_from_folder(folder: &gio::File, recursive: bool) -> Vec<gio::F
     res
 }
 
+fn playlist_cache_path() -> PathBuf {
+    let mut pls_cache = glib::user_cache_dir();
+    pls_cache.push("amberol");
+    pls_cache.push("playlists");
+    pls_cache.push("current.pls");
+    pls_cache
+}
+
+pub fn clear_cached_playlist() {
+    let pls_cache = playlist_cache_path();
+    let _ = std::fs::remove_file(pls_cache);
+}
+
 pub fn store_playlist(queue: &Queue) {
+    if queue.is_empty() {
+        clear_cached_playlist();
+        return;
+    }
+
     let pls = glib::KeyFile::new();
     pls.set_string("playlist", "X-GNOME-Title", "Amberol's current playlist");
 
     pls.set_int64("playlist", "NumberOfEntries", queue.n_songs() as i64);
+    pls.set_int64(
+        "playlist",
+        "CurrentIndex",
+        queue.current_song_index().unwrap_or(0) as i64,
+    );
 
     let model = queue.model();
     for i in 0..model.n_items() {
@@ -258,23 +281,19 @@ pub fn store_playlist(queue: &Queue) {
         pls.set_value("playlist", &format!("File{i}"), &path_str);
     }
 
-    let mut pls_cache = glib::user_cache_dir();
-    pls_cache.push("amberol");
-    pls_cache.push("playlists");
-    glib::mkdir_with_parents(&pls_cache, 0o755);
+    let pls_cache = playlist_cache_path();
+    if let Some(parent) = pls_cache.parent() {
+        glib::mkdir_with_parents(parent, 0o755);
+    }
 
-    pls_cache.push("current.pls");
     match pls.save_to_file(&pls_cache) {
         Ok(_) => debug!("Current playlist updated to: {:?}", &pls_cache),
         Err(e) => debug!("Unable to save current playlist: {e}"),
     }
 }
 
-pub fn load_cached_songs() -> Option<Vec<gio::File>> {
-    let mut pls_cache = glib::user_cache_dir();
-    pls_cache.push("amberol");
-    pls_cache.push("playlists");
-    pls_cache.push("current.pls");
+pub fn load_cached_playlist() -> Option<(Vec<gio::File>, u32)> {
+    let pls_cache = playlist_cache_path();
 
     let pls = glib::KeyFile::new();
     if let Err(e) = pls.load_from_file(&pls_cache, glib::KeyFileFlags::NONE) {
@@ -283,27 +302,46 @@ pub fn load_cached_songs() -> Option<Vec<gio::File>> {
     }
 
     let n_entries: usize = match pls.int64("playlist", "NumberOfEntries") {
-        Ok(n) => n as usize,
-        Err(_) => 0,
+        Ok(n) if n > 0 => n as usize,
+        _ => return None,
     };
+    let saved_index = pls
+        .int64("playlist", "CurrentIndex")
+        .ok()
+        .filter(|&i| i >= 0)
+        .unwrap_or(0) as usize;
 
     let mut res = Vec::with_capacity(n_entries);
+    let mut remapped_index = 0usize;
 
     for i in 0..n_entries {
         match pls.value("playlist", &format!("File{i}")) {
-            Ok(p) => res.push(gio::File::for_path(p)),
+            Ok(p) => {
+                if std::path::Path::new(&p).is_file() {
+                    if i <= saved_index {
+                        remapped_index = res.len();
+                    }
+                    res.push(gio::File::for_path(p));
+                } else {
+                    debug!("Skipping missing File{i} from playlist: {p}");
+                }
+            }
             Err(e) => debug!("Skipping File{i} from playlist: {e}"),
         }
     }
 
-    Some(res)
+    if res.is_empty() {
+        return None;
+    }
+
+    let idx = remapped_index.min(res.len() - 1) as u32;
+    Some((res, idx))
+}
+
+pub fn load_cached_songs() -> Option<Vec<gio::File>> {
+    load_cached_playlist().map(|(files, _)| files)
 }
 
 pub fn has_cached_playlist() -> bool {
-    let mut pls_cache = glib::user_cache_dir();
-    pls_cache.push("amberol");
-    pls_cache.push("playlists");
-    pls_cache.push("current.pls");
-
-    pls_cache.exists()
+    playlist_cache_path().exists()
 }
